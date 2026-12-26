@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -39,6 +40,7 @@ type Bot struct {
 	Log            *slog.Logger
 	AllowDM        bool
 	AllowedChatIDs []string
+	KeepClips      bool
 	// Login runs a Xiaomi password login, asking pr for captcha / 2FA codes.
 	// nil disables /login.
 	Login func(ctx context.Context, pr auth.Prompter) error
@@ -597,6 +599,13 @@ func (b *Bot) onPad(ctx context.Context, cq *callbackQuery, chatID, rest string)
 		b.Log.Error("RequestClip", "err", err)
 		_ = b.Client.SendMessage(ctx, chatID, fmt.Sprintf("Download failed: %s", clipFailMsg(err)), nil)
 		return
+	}
+	if !b.KeepClips && clip.Path != "" {
+		defer func(path string) {
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				b.Log.Warn("remove clip", "path", path, "err", err)
+			}
+		}(clip.Path)
 	}
 	caption := fmt.Sprintf("%s\n%s\ndid=%s",
 		ev.EventType,

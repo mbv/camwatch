@@ -54,6 +54,9 @@ type ClipCfg struct {
 	// LeadSec: the clip starts this many seconds before the event (default 10,
 	// 0 = start at the event). Never starts after it.
 	LeadSec *int `yaml:"lead_sec"`
+	// KeepClips keeps downloaded MP4 files in out_dir after Telegram delivery.
+	// Default false (delete after delivery + sweep stale files on startup).
+	KeepClips bool `yaml:"keep_clips"`
 }
 
 // Lead returns the lead-in seconds (default 10).

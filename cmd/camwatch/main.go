@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"camwatch/internal/config"
 	"camwatch/internal/domain"
@@ -65,6 +66,13 @@ func main() {
 
 	clips := fs.New(cfg.Clip.OutDir)
 	_ = clips.EnsureDir()
+	if !cfg.Clip.KeepClips {
+		if n, err := clips.Sweep(24 * time.Hour); err != nil {
+			log.Warn("clip sweep", "err", err)
+		} else if n > 0 {
+			log.Info("swept stale clips", "removed", n)
+		}
+	}
 
 	var notifier portsNotifier
 	var tgClient *telegram.Client
@@ -96,6 +104,7 @@ func main() {
 			LogOnly:      cfg.LogOnly,
 			ClipDuration: cfg.Clip.DurationSec,
 			MaxClipSec:   fullEventMax(cfg),
+			KeepClips:    cfg.Clip.KeepClips,
 			Devices:      devices,
 		},
 		authP,
@@ -154,6 +163,7 @@ func main() {
 			cfg.Telegram.DMAllowed(),
 			cfg.Telegram.AllowedChatIDs,
 		)
+		bot.KeepClips = cfg.Clip.KeepClips
 		if cfg.Telegram.LiveConfigured() && !cfg.LogOnly {
 			bot.Live = orch
 		}

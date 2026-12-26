@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -22,7 +23,8 @@ type Config struct {
 	ClipDuration int
 	// MaxClipSec is the longest full-event clip; it only lengthens the capture timeout.
 	MaxClipSec int
-	Devices      []domain.Device
+	KeepClips  bool
+	Devices    []domain.Device
 }
 
 type Orchestrator struct {
@@ -250,6 +252,14 @@ func (o *Orchestrator) handleNewEvent(ctx context.Context, dev domain.Device, ev
 		return
 	}
 	o.clearCaptureFails(ev)
+
+	if !o.cfg.KeepClips && clip.Path != "" {
+		defer func(path string) {
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				o.log.Warn("remove clip", "path", path, "err", err)
+			}
+		}(clip.Path)
+	}
 
 	// Mark before notify so a slow/failed Telegram upload cannot spawn another
 	// MTP download on the next poll (previously caused 3× clips for one fileId).
