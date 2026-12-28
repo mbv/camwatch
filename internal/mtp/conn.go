@@ -1005,10 +1005,10 @@ func (c *Conn) worker() {
 			return
 		default:
 		}
-		if dl, ok := c.deadline.Load().(time.Time); ok && !dl.IsZero() {
+		if dl, ok := c.deadline.Load().(time.Time); ok && dl.After(time.Now()) {
 			_ = c.udp.SetReadDeadline(dl)
 		} else {
-			_ = c.udp.SetReadDeadline(time.Now().Add(30 * time.Second))
+			_ = c.udp.SetReadDeadline(time.Now().Add(5 * time.Second))
 		}
 		n, addr, err := c.udp.ReadFromUDP(buf)
 		if err != nil {

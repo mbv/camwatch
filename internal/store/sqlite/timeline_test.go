@@ -97,3 +97,25 @@ func TestMergeSegmentsEmptyIsNoop(t *testing.T) {
 		t.Fatalf("expected no segments, got %+v", got)
 	}
 }
+
+func TestMergeSegmentsFiltersInvalid(t *testing.T) {
+	s := openTestStore(t)
+	ctx := context.Background()
+	err := s.MergeSegments(ctx, "dev1", []mtp.TimelineSeg{
+		{StartUnix: 1700000000, DurationSec: 60},
+		{StartUnix: 0, DurationSec: 60},
+		{StartUnix: 2500000000, DurationSec: 60}, // far future (2049)
+		{StartUnix: 1700000060, DurationSec: 0},
+		{StartUnix: 1700000120, DurationSec: 99999},
+	})
+	if err != nil {
+		t.Fatalf("MergeSegments: %v", err)
+	}
+	got, err := s.Segments(ctx, "dev1")
+	if err != nil {
+		t.Fatalf("Segments: %v", err)
+	}
+	if len(got) != 1 || got[0].StartUnix != 1700000000 {
+		t.Fatalf("expected only valid segment, got %+v", got)
+	}
+}

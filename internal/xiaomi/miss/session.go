@@ -161,6 +161,7 @@ type Conn struct {
 	timeline   []mtp.TimelineSeg
 	timelineAt time.Time
 	timelines  ports.TimelineStore
+	lastRDTErr error
 	// streamFPS holds math.Float64bits of the frame rate measured from the
 	// packet-header timestamps of the last playback stream (0 = unknown).
 	streamFPS atomic.Uint64
@@ -551,6 +552,9 @@ func (c *Conn) resolveSeekPlan(ctx context.Context, req domain.PlaybackRequest) 
 		}
 		plans, err = selectPlans(c.timeline, req.EventUnix, req.PreRollSec, req.DurationSec)
 		if err != nil {
+			if c.lastRDTErr != nil {
+				return nil, fmt.Errorf("miss: timeline_unavailable: %w (cache miss: %v)", c.lastRDTErr, err)
+			}
 			return nil, err
 		}
 	}
@@ -635,13 +639,16 @@ func (c *Conn) ensureTimeline(ctx context.Context, eventUnix int64) error {
 		if c.timelines != nil {
 			if cached, cerr := c.timelines.Segments(ctx, c.did); cerr == nil && len(cached) > 0 {
 				mtp.Logp("miss: RDT fetch failed (%v); using %d cached segments from past fetches\n", err, len(cached))
+				c.lastRDTErr = err
 				c.timeline = cached
 				c.timelineAt = time.Now()
 				return nil
 			}
 		}
+		c.lastRDTErr = err
 		return fmt.Errorf("miss: timeline_unavailable: %w", err)
 	}
+	c.lastRDTErr = nil
 	c.timeline = segs
 	c.timelineAt = time.Now()
 	if c.timelines != nil {
