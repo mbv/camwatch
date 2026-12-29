@@ -99,3 +99,7 @@ Tap an inline event button to download via MTP and receive the clip.
 - `log_only: true` — eventlist + dedupe only
 - `telegram.bot_enabled` — interactive `/timeline`
 - `clip.duration_sec` — MTP playback window
+
+## License
+
+[MIT](LICENSE)
